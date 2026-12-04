@@ -1,0 +1,43 @@
+---
+title: "lab17"
+author: "Shahar Schwartz"
+format: pdf
+---
+```{r}
+mxl <- read.csv("MXL.csv")
+head(mxl)
+```
+
+```{r}
+table(mxl$Genotype..forward.strand.) * 100 / nrow(mxl)
+```
+```{r}
+expr <- read.table("sample_exp.txt")
+head(expr)
+```
+```{r}
+nrow(expr)
+```
+462 samples in total
+
+```{r}
+table(expr$geno)
+```
+The distributions of the different genotype sample sizes are are A/A 108, A/G 246, G/G 121
+
+Now to calculate the median expression for each genotype group, we can use the `aggregate` function. 
+
+```{r}
+aggregate(exp ~ geno, data = expr, FUN = median)
+```
+So median expression is A/A 31.25, A/G 25.06, G/G 20.07
+
+
+```{r}
+library(ggplot2)
+```
+
+```{r}
+ggplot(expr) + aes(x=geno, y=exp, colour = geno) + geom_boxplot(notch = TRUE) + geom_jitter(width = 0.1) + theme_classic() + labs(x = "Genotype", y = "Expression")
+```
+

@@ -1,0 +1,306 @@
+---
+title: "Lab 12"
+author: "Shahar Schwartz"
+format: pdf
+---
+###1. Background
+
+The data for this hands-on session comes from a published RNA-seq experiment where airway smooth muscle cells were treated with dexamethasone, a synthetic glucocorticoid steroid with anti-inflammatory effects (Himes et al. 2014).
+
+Glucocorticoids are used, for example, by people with asthma to reduce inflammation of the airways (Figure 1). The anti-inflammatory effects on airway smooth muscle (ASM) cells has been known for some time but the underlying molecular mechanisms are unclear.
+
+Himes et al. used RNA-seq to profile gene expression changes in four different ASM cell lines treated with dexamethasone glucocorticoid.
+
+They found a number of differentially expressed genes but focus much of the discussion on a gene called CRISPLD2.
+
+This gene encodes a secreted protein known to be involved in lung development, and SNPs in this gene in previous GWAS studies are associated with inhaled corticosteroid resistance and bronchodilator response in asthma patients.
+
+##Outline
+In this class session we will:
+
+Open a new RStudio Project and Quarto document for today’s class;
+Review how to install both Bioconductor and CRAN packages;
+Explore the Himes et al. gene expression data using base R, dplyr and ggplot2 package functions;
+Perform a detailed differential gene expression analysis with the DESeq2 package.
+Render a reproducible PDF report of your work with answers to all questions below.
+For full details of the original analysis see the PubMed entry 24926665 and for associated data see the GEO entry GSE52778.
+
+###2. Bioconductor setup
+
+check that you have installed everything correctly by entering the following two commands at the console window:
+
+```{r}
+library(BiocManager)
+library(DESeq2)
+```
+
+###3. Import countData and colData
+
+```{r}
+counts <- read.csv("airway_scaledcounts.csv", row.names=1)
+metadata <-  read.csv("airway_metadata.csv")
+
+head(counts)
+head(metadata)
+```
+
+>Q1. how many genes are in this dataset
+
+```{r}
+dim(counts)
+```
+38694 unique genes
+
+>Q2. How many total samples (experiments) and of those how many "control" samples are there?
+
+```{r}
+nrow(metadata)
+```
+8 = the number of total samples in the dataset
+
+```{r}
+sum(metadata$dex == "control")
+```
+4 = number of control samples in dataset
+
+###4. Toy differential gene expression
+
+Let's extract out just the control samples and then a seperate dataframe with the treated samples.
+
+```{r}
+control.inds <- metadata$dex == "control"
+control.counts <- counts[,control.inds]
+head(control.counts)
+```
+
+Note that the control samples are SRR1039508, SRR1039512, SRR1039516, and SRR1039520. This bit of code will first find the sample id for those labeled control. Then calculate the mean counts per gene across these samples:
+
+>Q3. How would you make the above code in either approach more robust? Is there a function that could help here? 
+
+You could make the function more robust by using rowMeans instea dof rowSums
+
+>Q4. Follow the same procedure for the treated samples (i.e. calculate the mean per gene across drug treated samples and assign to a labeled vector called treated.mean)
+
+
+```{r}
+control <- metadata[metadata[,"dex"]=="control",]
+treated <- metadata[metadata[,"dex"]=="treated",]
+
+control.counts <- counts[ ,control$id]
+treated.counts <- counts[ ,treated$id]
+
+control.mean <- rowMeans( control.counts )
+treated.mean <- rowMeans( treated.counts)
+
+meancounts <- data.frame(control.mean, treated.mean)
+
+head(control.mean)
+head(treated.mean)
+```
+
+>Q5 (a). Create a scatter plot showing the mean of the treated samples against the mean of the control samples. Your plot should look something like the following.
+
+```{r}
+plot(meancounts, log="xy")
+```
+
+>Q5 (b).You could also use the ggplot2 package to make this figure producing the plot below. What geom_?() function would you use for this plot?
+
+You'd use geom_point
+
+>Try plotting both axes on a log scale. What is the argument to plot() that allows you to do this?
+
+You'd use log="xy" for plot() and + scale_x_log10() + scae_y_log10() for ggplot
+
+```{r}
+library(ggplot2)
+
+ggplot(meancounts, aes(control.mean, treated.mean))+
+  geom_point(alpha = 0.2)+
+  scale_x_log10()+
+  scale_y_log10()
+```
+
+We often use the concept of "fold-change" this is just the fraction of treated/control
+
+```{r}
+log2(20/20)
+```
+
+```{r}
+log2(40/20)
+```
+
+```{r}
+log2(10/20)
+```
+
+```{r}
+log2(80/20)
+```
+
+```{r}
+log2(5/20)
+```
+```{r}
+meancounts$log2fc <- log2(meancounts$treated.mean/meancounts$control.mean)
+
+head(meancounts)
+```
+
+The odd NaN and -Inf values in here are all due to the zero count genes that we need to remove before doing any real analysis - as we can't say anything about them anyway (we have no data for them!)
+
+```{r}
+to.keep <- rowSums(meancounts[,1:2]) > 10
+mycounts <- meancounts[to.keep,]
+```
+
+> Q. How many genes do we have left after this filer?
+
+```{r}
+dim(mycounts)
+```
+There are 16490 genes left after filtering
+
+> Q. How many genes are "upregulated" with a log2fc >= +2?
+
+```{r}
+sum(mycounts$log2fc >= 2) 
+```
+
+>Q7. What is the purpose of the arr.ind argument in the which() function call above? Why would we then take the first column of the output and need to call the unique() function?
+
+The arr.ind=TRUE argument will clause which() to return both the row and column indices (i.e. positions) where there are TRUE values. In this case this will tell us which genes (rows) and samples (columns) have zero counts. We are going to ignore any genes that have zero counts in any sample so we just focus on the row answer. Calling unique() will ensure we don’t count any row twice if it has zero entries in both samples. 
+
+
+>Q10. Do you trust these results? Why or why not?
+
+I don't trust these results because we didn't do any of the stats for it!
+
+## DESeq analysis
+
+Ok lets do this properly and put some stats behind these numbers...
+
+```{r, message=FALSE}
+library(DESeq2)
+```
+
+
+For DESeq we need to supply 3 things in a very specific data structure:
+
+- countData (our counts)
+- calData (metadata)
+- design (the setup of our experiments)
+
+```{r}
+dds <- DESeqDataSetFromMatrix(countData = counts,
+                              colData = metadata,
+                              design = ~dex)
+```
+
+```{r}
+dds <- DESeq(dds)
+```
+
+```{r}
+res <- results(dds)
+head(res)
+```
+
+```{r}
+20000 * 0.05
+```
+
+## Save our results
+
+```{r}
+write.csv(res, file="my_results.csv")
+```
+
+## Summary results figure 
+
+A common summary figure combines log2 fold changes with adjusted P-values and is called a Volcano plot:
+
+```{r}
+ggplot(res) +
+  aes(log2FoldChange, -log(padj)) +
+  geom_point() +
+  geom_vline(xintercept = c(+2, -2), col = "red") +
+  geom_hline(yintercept = -log(0.05), col="red")
+
+```
+Lets add some color
+
+```{r}
+my_cols <- rep("gray", nrow(res))
+my_cols[res$log2FoldChange >= 2] <- "orange"
+my_cols[res$log2FoldChange <= -2] <- "blue"
+my_cols[res$padj > 0.05] <- "gray"
+
+ggplot(res) +
+  aes(log2FoldChange, -log(padj)) +
+  geom_point(col = my_cols) +
+  geom_vline(xintercept = c(+2, -2), col = "red") +
+  geom_hline(yintercept = -log(0.05), col="red")
+```
+
+```{r}
+x <- c(5,1,NA,NA,NA)
+mean(x, na.rm=T)
+```
+##8. Adding annotation data
+
+Our result table so far only contains the Ensembl gene IDs. However, alternative gene names and extra annotation are usually required for informative interpretation of our results. In this section we will add this necessary annotation data to our results.
+
+We will use one of Bioconductor’s main annotation packages to help with mapping between various ID schemes. Here we load the AnnotationDbi package and the annotation data package for humans org.Hs.eg.db.
+
+```{r}
+library("AnnotationDbi")
+library("org.Hs.eg.db")
+```
+
+Note: You may have to install these with the BiocManager::install("AnnotationDbi") and BiocManager::install("org.Hs.eg.db") function calls.
+
+The later of these is is the organism annotation package (“org”) for Homo sapiens (“Hs”), organized as an AnnotationDbi database package (“db”), using Entrez Gene IDs (“eg”) as primary key. To get a list of all available key types that we can use to map between, use the columns() function:
+
+```{r}
+columns(org.Hs.eg.db)
+```
+>Q11. Run the mapIds() function two more times to add the Entrez ID and UniProt accession and GENENAME as new columns called
+
+
+```{r}
+res$symbol <- mapIds(org.Hs.eg.db, 
+              keys=rownames(res), # current IDs
+              keytype = "ENSEMBL", # current ID format
+              column = "SYMBOL",
+              multivals = "first")   # the new format I want to map to
+
+res$genename <- mapIds(org.Hs.eg.db,
+                  keys=rownames(res),
+                  keytype = "ENSEMBL",
+                  column = "GENENAME",
+                  multivals = "first") # "GENENAME"
+
+res$entrez <- mapIds(org.Hs.eg.db,
+                  keys=rownames(res),
+                  keytype = "ENSEMBL",
+                  column = "ENTREZID",
+                  multivals = "first") # "ENTREZID"
+
+
+```
+```{r}
+head(res)
+```
+
+```{r}
+ord <- order( res$padj )
+#View(res[ord,])
+head(res[ord,])
+```
+
+```{r}
+write.csv(res[ord,], "deseq_results.csv")
+```
+
