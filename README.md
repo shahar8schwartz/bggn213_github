@@ -14,7 +14,7 @@ Class 8: [Unsupervised learning mini-project](lab8/lab8.md)
 
 class 9: [Structural Bioinformatics (pt1)](lab9/class9.md)
 
-class 10: [Halloween Candy Mini-Project](lab10/Lab10.qmd)
+class 10: [Halloween Candy Mini-Project](lab10/Lab10.md)
 
 class 11: [AlphaFold and Structural Prediction](lab11/lab_11_final.md)
 
