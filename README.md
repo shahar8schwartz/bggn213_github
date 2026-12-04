@@ -4,13 +4,13 @@ My classwork from [Graduate Bioinformatics BGGN213](https://bioboot.github.io/bg
 ## Contents
 
 
-Class 5: [Data viz with ggplot](class_5/"class 05.md") 
+Class 5: [Data viz with ggplot](class_5/class05.md) 
 
-Class 6: [R functions, CRAN and Bioconfuctor](lab6/"lab 06.md")
+Class 6: [R functions, CRAN and Bioconfuctor](lab6/lab06.md)
 
-Class 7: [Machine Learning](lab7/"lab 07.md")
+Class 7: [Machine Learning](lab7/lab7.md)
 
-Class 8: [Unsupervised learning mini-project](lab8/"lab 08 class.md")
+Class 8: [Unsupervised learning mini-project](lab8/lab8.md)
 
 class 9:
 
