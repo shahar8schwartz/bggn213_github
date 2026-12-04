@@ -20,7 +20,7 @@ class 11: [AlphaFold and Structural Prediction](lab11/lab_11_final.md)
 
 class 12: [Transcriptomics, RNA-Seq analysis, and the interpretation of gene lists](lab12/lab12.md)
 
-class 17: [Genome informatics and high throughput sequencing review](lab17/lab17.qmd)
+class 17: [Genome informatics and high throughput sequencing review](lab17/lab17.md)
 
 class 19: [Investigating pertussis resurgence mini project](lab18/class18.md)
 
